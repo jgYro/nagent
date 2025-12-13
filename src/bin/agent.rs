@@ -1,6 +1,9 @@
+mod utils;
 use serde::Deserialize;
 
 use actix_web::Result;
+
+use utils::*;
 
 struct Agent {}
 
@@ -31,11 +34,55 @@ impl Agent {
                         if !tasks.is_empty() {
                             log::info!("Received {} tasks from server", tasks.len());
                             for task in tasks {
-                                log::info!("Task - ID: {}, Command: {}", task.id, task.command);
-                                println!(
-                                    "Poll response: ID->{}, Command->{}",
-                                    task.id, task.command
-                                );
+                                log::info!("Task - ID: {}, Command: {}, Parameters: {:?}", task.id, task.command, task.parameters);
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                match task.command.as_str() {
+                                    "list_dirs" => {
+                                        // Parameters could contain a specific path to list
+                                        let path = task.parameters
+                                            .as_ref()
+                                            .and_then(|p| p.get("path"))
+                                            .and_then(|p| p.as_str());
+
+                                        if let Some(path) = path {
+                                            log::info!("Listing directories for path: {}", path);
+                                            // For now, we'll still use the main directories function
+                                            // but could be extended to list specific path
+                                        }
+
+                                        match file_utils::list_main_directories() {
+                                            Ok(dirs) => {
+                                                log::info!(
+                                                    "Found {} main directories: {:?}",
+                                                    dirs.len(),
+                                                    dirs
+                                                );
+                                            }
+                                            Err(e) => {
+                                                log::error!("Failed to list main directories: {}", e);
+                                            }
+                                        }
+                                    },
+                                    _ => {
+                                        log::warn!("Unknown command: {} with parameters: {:?}", task.command, task.parameters);
+                                    }
+                                }
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
+                                // ------------------------------------------------------------------------
                             }
                         } else {
                             log::debug!("No tasks available in queue");
@@ -60,6 +107,7 @@ impl Agent {
 struct Task {
     id: String,
     command: String,
+    parameters: Option<serde_json::Value>,
 }
 
 #[tokio::main]
