@@ -9,11 +9,13 @@ use actix_web::{App, HttpResponse, HttpServer, Responder, get, middleware::Logge
 struct Task {
     id: String,
     command: String,
+    parameters: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
 struct CreateTaskRequest {
     command: String,
+    parameters: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -77,6 +79,7 @@ async fn create_tasks(
     let new_task = Task {
         id: task_id.clone(),
         command: task_request.command,
+        parameters: task_request.parameters,
     };
 
     log::info!("Creating new task with generated ID: {:?}", new_task);

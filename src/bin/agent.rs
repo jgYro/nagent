@@ -33,8 +33,15 @@ impl Agent {
                     if let Ok(tasks) = serde_json::from_str::<Vec<Task>>(&response_text) {
                         if !tasks.is_empty() {
                             log::info!("Received {} tasks from server", tasks.len());
-                            for task in tasks {
-                                log::info!("Task - ID: {}, Command: {}, Parameters: {:?}", task.id, task.command, task.parameters);
+                            for (index, task) in tasks.iter().enumerate() {
+                                log::info!(
+                                    "Processing task {}/{} - ID: {}, Command: {}, Parameters: {:?}",
+                                    index + 1,
+                                    tasks.len(),
+                                    task.id,
+                                    task.command,
+                                    task.parameters
+                                );
                                 // ------------------------------------------------------------------------
                                 // ------------------------------------------------------------------------
                                 // ------------------------------------------------------------------------
@@ -46,32 +53,51 @@ impl Agent {
                                 match task.command.as_str() {
                                     "list_dirs" => {
                                         // Parameters could contain a specific path to list
-                                        let path = task.parameters
+                                        let path = task
+                                            .parameters
                                             .as_ref()
                                             .and_then(|p| p.get("path"))
                                             .and_then(|p| p.as_str());
 
-                                        if let Some(path) = path {
-                                            log::info!("Listing directories for path: {}", path);
-                                            // For now, we'll still use the main directories function
-                                            // but could be extended to list specific path
-                                        }
-
-                                        match file_utils::list_main_directories() {
-                                            Ok(dirs) => {
-                                                log::info!(
-                                                    "Found {} main directories: {:?}",
-                                                    dirs.len(),
-                                                    dirs
-                                                );
+                                        match file_utils::list_directories(path) {
+                                            Ok(items) => {
+                                                if let Some(path) = path {
+                                                    log::info!(
+                                                        "Found {} items in '{}': {:?}",
+                                                        items.len(),
+                                                        path,
+                                                        items
+                                                    );
+                                                } else {
+                                                    log::info!(
+                                                        "Found {} main directories: {:?}",
+                                                        items.len(),
+                                                        items
+                                                    );
+                                                }
                                             }
                                             Err(e) => {
-                                                log::error!("Failed to list main directories: {}", e);
+                                                if let Some(path) = path {
+                                                    log::error!(
+                                                        "Failed to list contents of '{}': {}",
+                                                        path,
+                                                        e
+                                                    );
+                                                } else {
+                                                    log::error!(
+                                                        "Failed to list main directories: {}",
+                                                        e
+                                                    );
+                                                }
                                             }
                                         }
-                                    },
+                                    }
                                     _ => {
-                                        log::warn!("Unknown command: {} with parameters: {:?}", task.command, task.parameters);
+                                        log::warn!(
+                                            "Unknown command: {} with parameters: {:?}",
+                                            task.command,
+                                            task.parameters
+                                        );
                                     }
                                 }
                                 // ------------------------------------------------------------------------
@@ -83,7 +109,14 @@ impl Agent {
                                 // ------------------------------------------------------------------------
                                 // ------------------------------------------------------------------------
                                 // ------------------------------------------------------------------------
+                                log::info!(
+                                    "Completed task {}/{} - ID: {}",
+                                    index + 1,
+                                    tasks.len(),
+                                    task.id
+                                );
                             }
+                            log::info!("Finished processing all {} tasks", tasks.len());
                         } else {
                             log::debug!("No tasks available in queue");
                         }
