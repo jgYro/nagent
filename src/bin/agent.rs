@@ -1,20 +1,12 @@
-use core::time;
-use std::thread::sleep;
-
-use actix_web::post;
 use serde::Deserialize;
 
-use actix_web::{App, HttpResponse, HttpServer, Responder, Result, get, middleware::Logger, web};
+use actix_web::Result;
 
-struct Agent {
-    queue: TaskQueue,
-}
+struct Agent {}
 
 impl Agent {
     fn new() -> Agent {
-        let queue = TaskQueue::new();
-
-        Agent { queue }
+        Agent {}
     }
 
     async fn poll(&mut self) -> Result<(), Box<dyn std::error::Error>> {
@@ -28,9 +20,10 @@ impl Agent {
                     log::info!("Received response with status: {}", response.status());
 
                     // Log the raw response text first
-                    let response_text = response.text().await.unwrap_or_else(|e| {
-                        format!("Failed to read response text: {}", e)
-                    });
+                    let response_text = response
+                        .text()
+                        .await
+                        .unwrap_or_else(|e| format!("Failed to read response text: {}", e));
                     log::info!("Response body: {}", response_text);
 
                     // Try to parse as JSON
@@ -67,19 +60,6 @@ impl Agent {
 struct Task {
     id: String,
     command: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct TaskQueue {
-    tasks: Vec<Task>,
-}
-
-impl TaskQueue {
-    fn new() -> TaskQueue {
-        let tasks = vec![];
-
-        TaskQueue { tasks }
-    }
 }
 
 #[tokio::main]

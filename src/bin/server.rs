@@ -33,7 +33,7 @@ struct TaskQueue {
 }
 impl TaskQueue {
     fn new() -> TaskQueue {
-        let mut tasks = vec![];
+        let tasks = vec![];
 
         TaskQueue { tasks }
     }
