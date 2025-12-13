@@ -110,6 +110,19 @@ async fn poll(data: web::Data<Arc<Mutex<TaskQueue>>>) -> impl Responder {
     HttpResponse::Ok().json(&queue.tasks)
 }
 
+/// An http post request to clear all tasks from the queue
+#[post("/tasks/clear")]
+async fn clear_tasks(data: web::Data<Arc<Mutex<TaskQueue>>>) -> impl Responder {
+    let mut queue = data.lock().unwrap();
+    let cleared_count = queue.tasks.len();
+
+    log::info!("Clearing {} tasks from queue", cleared_count);
+    queue.tasks.clear();
+    log::info!("Queue cleared successfully");
+
+    HttpResponse::Ok().json(format!("Cleared {} tasks from queue", cleared_count))
+}
+
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     env_logger::init_from_env(env_logger::Env::new().default_filter_or("info"));
@@ -125,6 +138,7 @@ async fn main() -> std::io::Result<()> {
             ))
             .service(create_tasks)
             .service(delete_tasks)
+            .service(clear_tasks)
             .service(poll)
     })
     .bind(("127.0.0.1", 42068))?

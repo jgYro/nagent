@@ -2,35 +2,6 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-pub fn ensure_dir_exists<P: AsRef<Path>>(path: P) -> io::Result<()> {
-    let path = path.as_ref();
-    if !path.exists() {
-        fs::create_dir_all(path)?;
-    }
-    Ok(())
-}
-
-pub fn get_file_extension<P: AsRef<Path>>(path: P) -> Option<String> {
-    path.as_ref()
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(|ext| ext.to_lowercase())
-}
-
-pub fn copy_file_with_backup<P: AsRef<Path>>(src: P, dst: P) -> io::Result<()> {
-    let dst = dst.as_ref();
-    if dst.exists() {
-        let backup_path = format!("{}.backup", dst.display());
-        fs::copy(dst, &backup_path)?;
-    }
-    fs::copy(src, dst)?;
-    Ok(())
-}
-
-pub fn list_main_directories() -> io::Result<Vec<String>> {
-    list_directories(None)
-}
-
 pub fn list_directories(path: Option<&str>) -> io::Result<Vec<String>> {
     let mut items = Vec::new();
 
@@ -58,7 +29,8 @@ pub fn list_directories(path: Option<&str>) -> io::Result<Vec<String>> {
         for entry in fs::read_dir(target_path)? {
             let entry = entry?;
             let entry_path = entry.path();
-            let entry_name = entry_path.file_name()
+            let entry_name = entry_path
+                .file_name()
                 .and_then(|name| name.to_str())
                 .unwrap_or("?");
 
