@@ -94,7 +94,7 @@ async fn create_tasks(
 }
 
 /// An http get request for the main server to return any new tasks and then add them to the appropriate agent task queue
-#[get("/tasks/poll")]
+#[get("/tasks/poll/")]
 async fn poll(data: web::Data<Arc<Mutex<TaskQueue>>>) -> impl Responder {
     let queue = data.lock().unwrap();
 
