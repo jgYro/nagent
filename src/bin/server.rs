@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
-use actix_web::{App, HttpResponse, HttpServer, Responder, get, middleware::Logger, web};
+use actix_web::{App, HttpResponse, HttpServer, Responder, get, middleware::Logger, web, http::header, middleware::DefaultHeaders};
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 struct Task {
@@ -133,6 +133,10 @@ async fn main() -> std::io::Result<()> {
     HttpServer::new(move || {
         App::new()
             .app_data(web::Data::new(task_queue.clone()))
+            .wrap(DefaultHeaders::new()
+                .add((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
+                .add((header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT, DELETE, OPTIONS"))
+                .add((header::ACCESS_CONTROL_ALLOW_HEADERS, "Content-Type, Authorization")))
             .wrap(Logger::new(
                 "%a \"%r\" %s %b \"%{Referer}i\" \"%{User-Agent}i\" %T",
             ))
