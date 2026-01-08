@@ -1,156 +1,88 @@
-mod utils;
-use serde::Deserialize;
+use nagent::{Agent, PollingConfig};
 
-use actix_web::Result;
+struct TaskAgent {
+    poller: Agent,
+}
 
-use utils::*;
-
-struct Agent {}
-
-impl Agent {
-    fn new() -> Agent {
-        Agent {}
+impl TaskAgent {
+    fn new() -> Self {
+        let config = PollingConfig::default();
+        Self {
+            poller: Agent::new(config),
+        }
     }
 
-    async fn poll(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        let server = "http://127.0.0.1:42068/tasks/poll/";
-        log::info!("Starting agent polling loop for server: {}", server);
+    async fn run(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        log::info!(
+            "Starting agent polling loop for server: {}",
+            self.poller.config().server_url
+        );
 
         loop {
             log::info!("Sending poll request to server");
-            match reqwest::get(server).await {
-                Ok(response) => {
-                    log::info!("Received response with status: {}", response.status());
 
-                    // Log the raw response text first
-                    let response_text = response
-                        .text()
-                        .await
-                        .unwrap_or_else(|e| format!("Failed to read response text: {}", e));
-                    log::info!("Response body: {}", response_text);
+            match self.poller.poll().await {
+                Ok(tasks) => {
+                    if !tasks.is_empty() {
+                        log::info!("Received {} tasks from server", tasks.len());
+                        for (index, task) in tasks.iter().enumerate() {
+                            log::info!(
+                                "Processing task {}/{} - ID: {}, Command: {}",
+                                index + 1,
+                                tasks.len(),
+                                task.id,
+                                task.command
+                            );
 
-                    // Try to parse as JSON
-                    if let Ok(tasks) = serde_json::from_str::<Vec<Task>>(&response_text) {
-                        if !tasks.is_empty() {
-                            log::info!("Received {} tasks from server", tasks.len());
-                            for (index, task) in tasks.iter().enumerate() {
-                                log::info!(
-                                    "Processing task {}/{} - ID: {}, Command: {}, Parameters: {:?}",
-                                    index + 1,
-                                    tasks.len(),
-                                    task.id,
-                                    task.command,
-                                    task.parameters
-                                );
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                match task.command.as_str() {
-                                    "list_dirs" => {
-                                        // Parameters could contain a specific path to list
-                                        let path = task
-                                            .parameters
-                                            .as_ref()
-                                            .and_then(|p| p.get("path"))
-                                            .and_then(|p| p.as_str());
-
-                                        match file_utils::list_directories(path) {
-                                            Ok(items) => {
-                                                if let Some(path) = path {
-                                                    log::info!(
-                                                        "Found {} items in '{}': {:?}",
-                                                        items.len(),
-                                                        path,
-                                                        items
-                                                    );
-                                                } else {
-                                                    log::info!(
-                                                        "Found {} main directories: {:?}",
-                                                        items.len(),
-                                                        items
-                                                    );
-                                                }
-                                            }
-                                            Err(e) => {
-                                                if let Some(path) = path {
-                                                    log::error!(
-                                                        "Failed to list contents of '{}': {}",
-                                                        path,
-                                                        e
-                                                    );
-                                                } else {
-                                                    log::error!(
-                                                        "Failed to list main directories: {}",
-                                                        e
-                                                    );
-                                                }
-                                            }
-                                        }
-                                    }
-                                    _ => {
-                                        log::warn!(
-                                            "Unknown command: {} with parameters: {:?}",
-                                            task.command,
-                                            task.parameters
-                                        );
-                                    }
+                            // Execute the task
+                            let result = task.execute();
+                            match &result {
+                                nagent::CommandResult::Success(value) => {
+                                    log::info!(
+                                        "Task {} completed successfully: {}",
+                                        task.id,
+                                        serde_json::to_string_pretty(value).unwrap_or_default()
+                                    );
                                 }
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                // ------------------------------------------------------------------------
-                                log::info!(
-                                    "Completed task {}/{} - ID: {}",
-                                    index + 1,
-                                    tasks.len(),
-                                    task.id
-                                );
+                                nagent::CommandResult::Error(err) => {
+                                    log::error!("Task {} failed: {}", task.id, err);
+                                }
                             }
-                            log::info!("Finished processing all {} tasks", tasks.len());
-                        } else {
-                            log::debug!("No tasks available in queue");
+
+                            log::info!(
+                                "Completed task {}/{} - ID: {}",
+                                index + 1,
+                                tasks.len(),
+                                task.id
+                            );
                         }
+                        log::info!("Finished processing all {} tasks", tasks.len());
                     } else {
-                        log::debug!("Failed to parse response as task array");
+                        log::debug!("No tasks available in queue");
                     }
                 }
                 Err(e) => {
                     log::error!("Poll error: {}", e);
-                    eprintln!("Poll error: {}", e);
                 }
             }
 
-            log::info!("Waiting 5 seconds before next poll");
-            tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+            log::info!(
+                "Waiting {:?} before next poll",
+                self.poller.config().poll_interval
+            );
+            tokio::time::sleep(self.poller.config().poll_interval).await;
         }
     }
-}
-
-#[derive(Debug, Deserialize)]
-struct Task {
-    id: String,
-    command: String,
-    parameters: Option<serde_json::Value>,
 }
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     env_logger::init_from_env(env_logger::Env::new().default_filter_or("info"));
 
-    let mut agent = Agent::new();
+    let agent = TaskAgent::new();
 
     // Run polling task directly (this will loop forever)
-    if let Err(e) = agent.poll().await {
+    if let Err(e) = agent.run().await {
         eprintln!("Polling task failed: {}", e);
     }
 
